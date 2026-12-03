@@ -40,7 +40,7 @@ function fakeWebview() {
 function fakes(settings = {}) {
   const rec = { commands: {}, executed: [], externals: [], terminals: [], panels: [], providers: {}, shown: [], infos: [], errors: [],
     clipboard: [], monitors: [], available: ["claude-vscode.editor.open", "workbench.action.chat.open", "mistral-vibe-code.open", "chatgpt.openSidebar"],
-    configListeners: [], trees: {}, warnings: [], statusMessages: [], saved: [] };
+    configListeners: [], trees: {}, warnings: [], statusMessages: [], saved: [], contentProviders: {} };
   const conf = { showStatusBar: true, python: "python3", boardDirectory: "", usageScript: "",
     agentsMonitorFolder: path.join(MONITOR_ROOT, `m${monitorCount++}`), chatCommands: {
     claude: { command: "claude-vscode.editor.open", withSession: true },
@@ -58,7 +58,8 @@ function fakes(settings = {}) {
     }
   }
   const vscode = {
-    Uri: { file, joinPath: (base, ...parts) => file(path.join(base.fsPath, ...parts)) },
+    Uri: { file, joinPath: (base, ...parts) => file(path.join(base.fsPath, ...parts)),
+      from: (c) => ({ ...c, toString: () => `${c.scheme}:${c.path}?${c.query}` }) },
     Disposable,
     ThemeColor: class {
       constructor(id) {
@@ -90,6 +91,8 @@ function fakes(settings = {}) {
       workspaceFolders: [{ uri: file("/work/here") }],
       getConfiguration: () => ({ get: (k) => conf[k], inspect: (k) => ({ globalValue: (rec.userSet || {})[k] }) }),
       onDidChangeConfiguration: (fn) => (rec.configListeners.push(fn), { dispose() {} }),
+      registerTextDocumentContentProvider: (scheme, provider) => ((rec.contentProviders[scheme] = provider), { dispose() {} }),
+      openTextDocument: async (uri) => ({ uri, text: rec.contentProviders[uri.scheme].provideTextDocumentContent(uri) }),
     },
     window: {
       createStatusBarItem: () => (rec.status = { visible: false, show() { this.visible = true; }, hide() { this.visible = false; }, dispose() {} }),
@@ -106,9 +109,10 @@ function fakes(settings = {}) {
         rec.terminals.push(term);
         return term;
       },
-      showTextDocument: async (uri) => {
+      showTextDocument: async (doc, opts) => {
         if (rec.showFails) throw new Error("nope");
-        rec.shown.push(uri.fsPath);
+        rec.shown.push(doc.fsPath || doc);
+        rec.shownOpts = opts;
       },
       showInformationMessage: (m, ...buttons) => (rec.infos.push(m), Promise.resolve(buttons.length ? rec.answer : undefined)),
       showQuickPick: async (items) => ((rec.quickPick = items), rec.pick ? rec.pick(items) : undefined),
@@ -135,6 +139,7 @@ function fakes(settings = {}) {
         saveSettings: (v) => (rec.saved.push(v), rec.saveResult || { ok: true, v }),
         sendMessage: (s, t) => ({ ok: true, s, t }),
         sessionAgent: () => m.agent,
+        readContext: (sid) => (sid === "s1" ? { ok: true, title: "Context · proj", text: "# Context · proj\n" } : { ok: false, error: "this session's context is not available" }),
         sessionTarget: () => m.target,
         isOpenablePath: (p) => p === "/allowed",
         dispose: () => (m.disposed = true) };
@@ -605,4 +610,23 @@ test("Add Skills to Agents command: pick the agents, even after Don't ask again"
   a.skillsModule.entries = [];
   await a.rec.commands["agentStatus.addSkills"]();
   assert.match(a.rec.infos.at(-1), /every detected agent already has the skills/);
+});
+
+test("context opens in a read-only tab (content provider), from the webview", async () => {
+  const a = activate();
+  const wv = panelWebview(a);
+  assert.ok(a.rec.contentProviders["agent-status-context"], "provider registered");
+  wv.receive({ type: "openContext", session: "s1" });
+  await tick();
+  await tick();
+  const doc = a.rec.shown.at(-1);
+  assert.equal(doc.uri.scheme, "agent-status-context");
+  assert.equal(doc.uri.path, "/Context · proj.md");
+  assert.equal(doc.uri.query, "s1");
+  assert.equal(doc.text, "# Context · proj\n");
+  assert.equal(a.rec.shownOpts.preview, true);
+  const r = await a.ext._test.openContext("nobody");
+  assert.equal(r.ok, false);
+  assert.match(a.rec.warnings.at(-1), /context is not available/);
+  assert.match(a.ext._test.contextProvider.provideTextDocumentContent({ query: "gone" }), /^# Context unavailable/);
 });

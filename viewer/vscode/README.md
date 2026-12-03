@@ -13,8 +13,9 @@ the same view as the [Electron viewer](../README.md).
   per session: project, state, task or blocker; click one to open the full
   view). The icon's badge shows the number of reporting sessions from the
   moment VS Code starts, and nothing when there are none.
-- Each card links to the session's context folder and memory; a location
-  that is gone or unknown is described instead.
+- Each card links to the session's **context** (its transcript, opened as
+  a read-only Markdown tab) and its **memory**; a location that is gone or
+  unknown is described instead.
 - **Message…** on a card sends a prompt to that agent's inbox (any agent
   that follows the session-status skill reads it when it next publishes).
   **Open session** opens the agent's own chat when VS Code has one

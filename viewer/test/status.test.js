@@ -160,9 +160,9 @@ test("saveSettings creates a missing file", (t) => {
 
 test("links: usage paths checked for existence; board-only sessions located by id", async (t) => {
   const b = board(t);
-  const ctx = path.join(b.dir, "ctx");
-  fs.mkdirSync(ctx);
-  b.setUsage([{ session: "u", context_dir: ctx, memory: path.join(b.dir, "gone") }]);
+  const ctx = path.join(b.dir, "u.jsonl");
+  fs.writeFileSync(ctx, JSON.stringify({ type: "user", timestamp: "2026-12-03T10:00:00Z", message: { content: "hello there" } }) + "\n");
+  b.setUsage([{ session: "u", agent: "claude-code", cwd: "/p/proj", context_file: ctx, memory: path.join(b.dir, "gone") }]);
   b.entry({ session: "g", agent: "gemini" });
   b.entry({ session: "cp-missing-session", agent: "copilot" });
   const { m } = monitor(t, b);
@@ -171,12 +171,19 @@ test("links: usage paths checked for existence; board-only sessions located by i
   assert.deepEqual(rows.u.links.context, { path: ctx, exists: true });
   assert.equal(rows.u.links.memory.exists, false);
   assert.deepEqual(rows.g.links.context, { path: null, exists: false }, "unknown for agents not laid out by id");
-  assert.ok(rows["cp-missing-session"].links.context.path.endsWith(path.join("session-state", "cp-missing-session")));
+  assert.ok(rows["cp-missing-session"].links.context.path.endsWith(path.join("session-state", "cp-missing-session", "events.jsonl")));
   assert.equal(rows["cp-missing-session"].links.context.exists, false);
   assert.equal(m.isOpenablePath(ctx), true);
   assert.equal(m.isOpenablePath(path.join(b.dir, "gone")), false, "missing paths are not openable");
   assert.equal(m.isOpenablePath("/etc/passwd"), false, "paths outside the status are not openable");
   assert.equal(m.isOpenablePath(42), false);
+  const r = m.readContext("u");
+  assert.equal(r.ok, true);
+  assert.equal(r.title, "Context · proj");
+  assert.match(r.text, /### User · 2026-12-03 10:00\n\nhello there/);
+  assert.match(m.readContext("cp-missing-session").error, /not available/, "missing transcript");
+  assert.equal(m.readContext("nobody").ok, false, "unknown session");
+  assert.equal(m.readContext(42).ok, false);
 });
 
 test("sendMessage writes the inbox format, refuses unknown, unsafe, empty, long and done", (t) => {

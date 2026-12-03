@@ -10,8 +10,10 @@ usage from [usage.py](../session-status/scripts/usage.py). Sessions with
 usage but no board entry appear as `unreported`. The header pills show
 whether each `<model>.status` background session is alive.
 
-Each card links to the session's context folder (where its agent keeps the
-session) and its memory; when one is gone or unknown, the card says so.
+Each card links to the session's **context**, its transcript in its agent's
+own store, shown read-only in a window as readable text (your messages, the
+agent's replies, its tool calls; the latest 300 entries of long sessions),
+and to its **memory**; when one is gone or unknown, the card says so.
 
 **Message…** on a card sends a prompt to that agent, whatever it is
 (Copilot, Claude, Codex, Gemini, Mistral, Grok, …): it lands in the

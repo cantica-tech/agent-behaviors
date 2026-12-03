@@ -11,7 +11,8 @@ Prints one JSON object per session, most recent first, with: agent, session,
 model, cwd, title, first, last, idle_minutes, calls, output, input,
 cache_read, cache_write, context (latest context size, when the store gives
 it), total, delta_output / delta_total / delta_calls since the previous run,
-context_dir (the folder holding the session's context in its agent's store)
+context_file (the session's transcript in its agent's store), context_dir
+(the folder holding it)
 and memory (the agent's memory folder or file for that session); either is
 null when the store gives no path, and may no longer exist.
 Previous-run state: ~/.agent-behaviors/status/.usage-<NAME>.json (default
@@ -56,7 +57,7 @@ def blank(agent, sid, path, context_dir=None, memory=None):
     return dict(agent=agent, session=sid, model=None, cwd=None, title="",
                 first=None, last=None, mtime=os.path.getmtime(path), calls=0,
                 output=0, input=0, cache_read=0, cache_write=0, context=None,
-                context_dir=context_dir, memory=memory)
+                context_dir=context_dir, context_file=path, memory=memory)
 
 
 def jsonl(path):
@@ -166,6 +167,7 @@ def codex(since):
                        output=None, input=None, cache_read=None,
                        cache_write=None, context=None, total=tokens,
                        context_dir=os.path.dirname(rollout) if rollout else None,
+                       context_file=rollout or None,
                        memory=memory)
 
 

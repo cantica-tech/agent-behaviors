@@ -29,6 +29,12 @@ contextBridge.exposeInMainWorld("statusApi", {
    */
   openPath: (p) => ipcRenderer.invoke("open-path", p),
   /**
+   * Open a session's context (its transcript) read-only in a window.
+   * @param {string} session Session id.
+   * @returns {Promise<{ok: boolean, error?: string}>} The outcome.
+   */
+  openContext: (session) => ipcRenderer.invoke("open-context", session),
+  /**
    * Leave a prompt in a session's inbox (any agent that follows the
    * session-status skill reads it when it next publishes).
    * @param {string} session Session id.

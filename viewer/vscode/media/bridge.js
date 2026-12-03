@@ -82,6 +82,13 @@
     openPath(p) {
       vscode.postMessage({ type: "openPath", path: p });
     },
+    /**
+     * Open a session's context (its transcript) in a read-only tab.
+     * @param {string} session Session id.
+     */
+    openContext(session) {
+      vscode.postMessage({ type: "openContext", session });
+    },
     /** Open VS Code's settings on this extension's page. */
     openSettings() {
       vscode.postMessage({ type: "openSettings" });

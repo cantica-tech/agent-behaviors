@@ -27,6 +27,7 @@ const FILES = {
   [path.join(ROOT, "..", "shared", "styles.css")]: "styles.css",
   [path.join(ROOT, "..", "shared", "agent-skills.js")]: "agent-skills.js",
   [path.join(ROOT, "..", "shared", "deploy.js")]: "deploy.js",
+  [path.join(ROOT, "..", "shared", "context.js")]: "context.js",
   [path.join(ROOT, "..", "viewer.svg")]: "viewer.svg",
   [path.join(ROOT, "..", "icons", "viewer-dark.svg")]: "viewer-dark.svg",
   [path.join(ROOT, "..", "icons", "icon-128.png")]: "icon.png",

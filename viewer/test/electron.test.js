@@ -81,6 +81,7 @@ function fakes() {
     saveSettings: (v) => (monitor.calls.push(["saveSettings", v]), { ok: true }),
     sendMessage: (s, t) => (monitor.calls.push(["sendMessage", s, t]), { ok: true }),
     sessionAgent: () => monitor.agent,
+    readContext: (sid) => (sid === "s1" ? { ok: true, title: "Context · <proj>", text: "# a <b> & c" } : { ok: false, error: "no context" }),
     sessionTarget: () => monitor.target,
     isOpenablePath: (p) => p === "/allowed",
     dispose: () => monitor.calls.push(["dispose"]),
@@ -378,4 +379,16 @@ test("startup deploys the repository's skills and READMEs into the AgentsMonitor
   assert.deepEqual(o.skills.map((s) => [s.name, s.from]), [["coding", path.join(ROOT, "..", "coding")], ["session-status", path.join(ROOT, "..", "session-status")]]);
   assert.equal(o.license, path.join(ROOT, "..", "LICENSE"));
   assert.equal(o.architecture, path.join(ROOT, "..", "docs", "architecture.md"));
+});
+
+test("IPC open-context: a read-only window with the escaped transcript, no scripts", async () => {
+  const { rec } = await loadMain();
+  assert.deepEqual(await rec.handlers["open-context"]({}, "s1"), { ok: true });
+  const win = rec.windows.at(-1);
+  assert.equal(win.opts.title, "Context · <proj>");
+  assert.equal(win.opts.webPreferences.javascript, false);
+  const html = fs.readFileSync(win.loaded, "utf8");
+  assert.match(html, /<pre># a &lt;b&gt; &amp; c<\/pre>/);
+  assert.match(html, /default-src 'none'/);
+  assert.deepEqual(await rec.handlers["open-context"]({}, "nobody"), { ok: false, error: "no context" });
 });

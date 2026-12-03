@@ -132,6 +132,43 @@ function saveFileSettings() {
   if (!result.ok) vscode.window.showErrorMessage(`Agent Status: settings not saved: ${result.error}`);
 }
 
+/** URI scheme of the read-only context tabs. */
+const CONTEXT_SCHEME = "agent-status-context";
+
+/**
+ * Read-only documents showing a session's context: the URI's query is the
+ * session id; the text is rendered by the monitor (shared/context.js).
+ * VS Code cannot edit documents of a content provider.
+ * @implements {vscode.TextDocumentContentProvider}
+ */
+const contextProvider = {
+  /**
+   * @param {vscode.Uri} uri agent-status-context:/<title>.md?<session>
+   * @returns {string} The Markdown, or why it is unavailable.
+   */
+  provideTextDocumentContent(uri) {
+    const r = monitor ? monitor.readContext(uri.query) : { ok: false, error: "not running" };
+    return r.ok ? r.text : `# Context unavailable\n\n${r.error}\n`;
+  },
+};
+
+/**
+ * Open a session's context in a read-only Markdown tab.
+ * @param {string} session Session id.
+ * @returns {Promise<{ok: boolean, error?: string}>} The outcome.
+ */
+async function openContext(session) {
+  const r = monitor ? monitor.readContext(session) : { ok: false, error: "not running" };
+  if (!r.ok) {
+    vscode.window.showWarningMessage(`Agent Status: ${r.error}`);
+    return r;
+  }
+  const uri = vscode.Uri.from({ scheme: CONTEXT_SCHEME, path: `/${r.title.replace(/[\\/]/g, "-")}.md`, query: session });
+  const doc = await vscode.workspace.openTextDocument(uri);
+  await vscode.window.showTextDocument(doc, { preview: true });
+  return { ok: true };
+}
+
 /** Open VS Code's settings on this extension's page. */
 function openSettings() {
   return vscode.commands.executeCommand("workbench.action.openSettings", `@ext:${EXTENSION_ID}`);
@@ -262,6 +299,10 @@ function attachWebview(webview, context) {
     if (msg.type === "openPath" && monitor && monitor.isOpenablePath(msg.path)) {
       // Folders open in Finder / the file manager, files in their default app.
       vscode.env.openExternal(vscode.Uri.file(msg.path));
+    }
+    if (msg.type === "openContext") {
+      openContext(msg.session);
+      return;
     }
     if (msg.type === "openSettings") {
       openSettings();
@@ -470,6 +511,7 @@ function activate(context) {
     vscode.commands.registerCommand("agentStatus.open", () => openPanel(context)),
     vscode.commands.registerCommand("agentStatus.refresh", () => monitor && monitor.refresh()),
     vscode.commands.registerCommand("agentStatus.openSettings", openSettings),
+    vscode.workspace.registerTextDocumentContentProvider(CONTEXT_SCHEME, contextProvider),
     vscode.commands.registerCommand("agentStatus.addSkills", () => addSkillsToAgents(context, { ask: false })),
     vscode.window.registerWebviewViewProvider("agentStatus.sidebar", new SidebarProvider(context), {
       webviewOptions: { retainContextWhenHidden: true },
@@ -520,6 +562,8 @@ module.exports = {
     SummaryProvider,
     deploySkills,
     addSkillsToAgents,
+    openContext,
+    contextProvider,
     agentsMonitorFolder,
     saveFileSettings,
     get summaryView() {

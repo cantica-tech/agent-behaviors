@@ -138,6 +138,34 @@ ipcMain.handle("copy-text", (_event, text) => {
   return true;
 });
 
+/**
+ * HTML of a read-only context window: the rendered transcript in a <pre>,
+ * escaped, with light and dark colours; no scripts.
+ * @param {{title: string, text: string}} r Rendering from monitor.readContext().
+ * @returns {string} HTML document.
+ */
+function contextHtml(r) {
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  return `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>${esc(r.title)}</title><style>
+:root { color-scheme: light dark; }
+body { margin: 0; padding: 16px 20px; font: 13px/1.5 ui-monospace, Menlo, monospace; background: Canvas; color: CanvasText; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+</style></head><body><pre>${esc(r.text)}</pre></body></html>`;
+}
+
+ipcMain.handle("open-context", (_event, session) => {
+  const r = monitor.readContext(session);
+  if (!r.ok) return r;
+  const file = path.join(app.getPath("temp"), `agent-status-context-${String(session).replace(/[^A-Za-z0-9._-]/g, "_")}.html`);
+  fs.writeFileSync(file, contextHtml(r));
+  const view = new BrowserWindow({ width: 900, height: 800, title: r.title,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false } });
+  view.loadFile(file);
+  return { ok: true };
+});
+
 ipcMain.handle("send-message", (_event, session, text) => monitor.sendMessage(session, text));
 
 ipcMain.handle("open-session", async (_event, session) => {

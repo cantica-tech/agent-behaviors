@@ -11,6 +11,7 @@
 
 const { execFile } = require("child_process");
 const fs = require("fs");
+const { renderContext } = require("./context");
 const os = require("os");
 const path = require("path");
 
@@ -80,12 +81,12 @@ function defaultSkillPath() {
 const CLAUDE_CANDIDATES = ["claude", path.join(os.homedir(), ".local", "bin", "claude")];
 
 /**
- * Find a session's context folder and memory by its id, for sessions with a
+ * Find a session's context (transcript file) and memory by its id, for sessions with a
  * board entry but no usage record (usage.py reports paths for the others).
  * Only the stores laid out by session id can be found this way.
  * @param {string} agent Agent name from the board entry.
  * @param {string} sid Session id.
- * @returns {{context_dir: string|null, memory: string|null}} Paths, or nulls.
+ * @returns {{context_file: string|null, memory: string|null}} The transcript and memory, or nulls.
  */
 function locateById(agent, sid) {
   const home = os.homedir();
@@ -95,12 +96,12 @@ function locateById(agent, sid) {
     try {
       names = fs.readdirSync(projects);
     } catch {
-      return { context_dir: null, memory: null };
+      return { context_file: null, memory: null };
     }
     for (const name of names) {
       const dir = path.join(projects, name);
       if (fs.existsSync(path.join(dir, `${sid}.jsonl`))) {
-        return { context_dir: dir, memory: path.join(dir, "memory") };
+        return { context_file: path.join(dir, `${sid}.jsonl`), memory: path.join(dir, "memory") };
       }
     }
   }
@@ -110,9 +111,9 @@ function locateById(agent, sid) {
       path.join(home, "Library/Application Support/Code/User/globalStorage/github.copilot-chat/memory-tool/memories"),
       path.join(home, ".config/Code/User/globalStorage/github.copilot-chat/memory-tool/memories"),
     ].find((p) => fs.existsSync(p)) || null;
-    return { context_dir: path.join(home, ".copilot", "session-state", sid), memory };
+    return { context_file: path.join(home, ".copilot", "session-state", sid, "events.jsonl"), memory };
   }
-  return { context_dir: null, memory: null };
+  return { context_file: null, memory: null };
 }
 
 /**
@@ -393,9 +394,9 @@ function createMonitor(options) {
       // Live: active in the last LIVE_MINUTES, or listed by `claude agents` as running.
       row.liveNow = Boolean(row.live) || Boolean(u && u.idle_minutes != null && u.idle_minutes <= LIVE_MINUTES);
       // Context folder and memory: from usage.py, else looked up by session id.
-      const found = u ? { context_dir: u.context_dir, memory: u.memory } :
+      const found = u ? { context_file: u.context_file, memory: u.memory } :
         locateById(e && e.agent, row.session);
-      row.links = { context: location(found.context_dir), memory: location(found.memory) };
+      row.links = { context: location(found.context_file), memory: location(found.memory) };
       for (const link of Object.values(row.links)) if (link.exists) paths.add(link.path);
       // An entry is stale when the session has been active since it last
       // published. A done session is never stale: its activity after reporting
@@ -539,6 +540,25 @@ function createMonitor(options) {
     refresh,
     saveSettings,
     sendMessage,
+    /**
+     * Render a session's context (its transcript) as read-only Markdown.
+     * Only sessions of the latest snapshot whose transcript still exists.
+     * @param {string} sid Session id.
+     * @returns {{ok: boolean, title?: string, text?: string, error?: string}} The rendering.
+     */
+    readContext(sid) {
+      const row = typeof sid === "string" ? known.get(sid) : null;
+      const link = row && row.links && row.links.context;
+      if (!link || !link.path || !fs.existsSync(link.path)) return { ok: false, error: "this session's context is not available" };
+      try {
+        const e = row.entry || {};
+        const u = row.usage || {};
+        const cwd = e.cwd || u.cwd || "";
+        return { ok: true, ...renderContext(link.path, { session: sid, agent: e.agent || u.agent, project: cwd.split(/[\\/]/).pop() || null }) };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    },
     /**
      * How to open a session of the latest snapshot (see openTarget).
      * @param {string} sid Session id.

@@ -262,14 +262,15 @@ function startReportingButton(row, draft) {
 
 /** What each link is called, and what to say when its target is gone or unknown. */
 const LINK_LABELS = {
-  context: ["context folder", "context folder no longer available", "context folder unknown"],
+  context: ["context", "context no longer available", "context unknown"],
   memory: ["memory", "memory no longer available (none saved, or removed)", "no memory location known"],
 };
 
 /**
- * Build the line with links to a session's context folder and memory. A
- * link opens the location (in Finder, or the default app for a file); a
- * location that is gone or unknown is described in plain text instead.
+ * Build the line with links to a session's context and memory. "context"
+ * opens the transcript in the host's read-only view (openContext), the
+ * memory opens in Finder or its app; a location that is gone or unknown is
+ * described in plain text instead.
  * @param {object} row Joined row with `links` from the monitor.
  * @returns {HTMLElement} The line.
  */
@@ -285,7 +286,9 @@ function linksLine(row) {
       a.title = link.path;
       a.addEventListener("click", (event) => {
         event.preventDefault();
-        window.statusApi.openPath(link.path);
+        // The context opens as a read-only view of the transcript; the memory in its folder or app.
+        if (key === "context" && window.statusApi.openContext) window.statusApi.openContext(row.session);
+        else window.statusApi.openPath(link.path);
       });
       line.append(a);
     } else {

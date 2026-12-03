@@ -170,12 +170,12 @@ test("links: open when present, describe when gone or unknown", () => {
     row({ session: "s-2", links: { context: { path: null, exists: false }, memory: { path: null, exists: false } } })]));
   const [first, second] = $$(".links");
   const link = first.querySelector("a");
-  assert.equal(link.textContent, "context folder");
+  assert.equal(link.textContent, "context");
   assert.equal(link.title, "/ctx");
   link.click();
   assert.deepEqual(api.calls.at(-1), ["openPath", "/ctx"]);
   assert.equal(first.querySelector(".gone").textContent, "memory no longer available (none saved, or removed)");
-  assert.deepEqual([...second.querySelectorAll(".gone")].map((n) => n.textContent), ["context folder unknown", "no memory location known"]);
+  assert.deepEqual([...second.querySelectorAll(".gone")].map((n) => n.textContent), ["context unknown", "no memory location known"]);
   assert.ok($(".links"));
 });
 
@@ -338,4 +338,16 @@ test("no Settings button in the view when the host has its own settings (VS Code
   api.push(snap([]));
   assert.equal(win.document.getElementById("settingsButton"), null, "the gear in the Sessions title bar is the way in");
   assert.equal(win.document.querySelector(".settings-panel"), null, "no in-page form");
+});
+
+test("context opens through the host's read-only view when it has one", () => {
+  const api = fakeApi();
+  api.openContext = (sid) => api.calls.push(["openContext", sid]);
+  const win = loadPage("index.html", ["shared/renderer.js"], { statusApi: api });
+  api.push(snap([row({ links: { context: { path: "/t.jsonl", exists: true }, memory: { path: "/mem", exists: true } } })]));
+  const [ctx, mem] = win.document.querySelectorAll(".links a");
+  ctx.click();
+  assert.deepEqual(api.calls.at(-1), ["openContext", "s-1"]);
+  mem.click();
+  assert.deepEqual(api.calls.at(-1), ["openPath", "/mem"], "memory still opens in its folder or app");
 });

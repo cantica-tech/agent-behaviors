@@ -49,8 +49,8 @@ Two front ends share one core (`viewer/shared/` in the source):
 - **status.js**, the monitor: reads `status/` (watching it), runs `usage.py`,
   joins both by session id, and pushes a snapshot to the UI. It applies the
   settings live, drops done sessions after `doneVisibleHours`, flags stale
-  entries, resolves each session's context folder and memory, and writes
-  messages and settings.
+  entries, resolves each session's context (its transcript, rendered
+  read-only by **context.js**) and memory, and writes messages and settings.
 - **renderer.js**, the UI: one card per session, the header, filters,
   messaging, Onboard, and (Electron) the settings form.
 - **deploy.js** and **agent-skills.js**: deploy the skills here, and add them
